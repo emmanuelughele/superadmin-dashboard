@@ -1,0 +1,21 @@
+/* Reset */
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+/* Font smoothing */
+body {
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+/* Smooth UI transitions */
+button, input {
+  transition: all 0.2s ease;
+}
+
+/* Checkbox color */
+input[type="checkbox"] {
+  accent-color: #7A0F1D;
+}

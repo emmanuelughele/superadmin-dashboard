@@ -1,6 +1,12 @@
-
 import { useCallback, useEffect, useState } from "react";
-import { Plus, ShieldCheck, X, RefreshCw, Users } from "lucide-react";
+import {
+  Plus,
+  ShieldCheck,
+  X,
+  RefreshCw,
+  Users,
+  Pencil,
+} from "lucide-react";
 import api from "../services/api";
 
 const PERMISSION_GROUPS = [
@@ -29,10 +35,7 @@ const PERMISSION_GROUPS = [
     permissions: [
       { value: "bookings.view", label: "View bookings" },
       { value: "bookings.manage", label: "Manage bookings" },
-      {
-        value: "consultations.view",
-        label: "View consultations",
-      },
+      { value: "consultations.view", label: "View consultations" },
       {
         value: "consultations.manage",
         label: "Manage consultations",
@@ -80,6 +83,10 @@ const PERMISSION_GROUPS = [
   },
 ];
 
+const ALL_PERMISSIONS = PERMISSION_GROUPS.flatMap((group) =>
+  group.permissions.map((permission) => permission.value),
+);
+
 const formatDate = (value) => {
   if (!value) return "—";
 
@@ -109,6 +116,10 @@ const Admins = () => {
   const [success, setSuccess] = useState("");
   const [updatingAdminId, setUpdatingAdminId] = useState(null);
 
+  const [editingAdmin, setEditingAdmin] = useState(null);
+  const [editPermissions, setEditPermissions] = useState([]);
+  const [savingPermissions, setSavingPermissions] = useState(false);
+
   const fetchAdmins = useCallback(async () => {
     try {
       setLoadingAdmins(true);
@@ -126,7 +137,7 @@ const Admins = () => {
       setListError(
         err.response?.data?.error?.message ||
           err.message ||
-          "Unable to load administrators."
+          "Unable to load administrators.",
       );
     } finally {
       setLoadingAdmins(false);
@@ -146,13 +157,21 @@ const Admins = () => {
     }));
   };
 
-  const togglePermission = (permission) => {
+  const toggleFormPermission = (permission) => {
     setForm((current) => ({
       ...current,
       permissions: current.permissions.includes(permission)
         ? current.permissions.filter((item) => item !== permission)
         : [...current.permissions, permission],
     }));
+  };
+
+  const toggleEditPermission = (permission) => {
+    setEditPermissions((current) =>
+      current.includes(permission)
+        ? current.filter((item) => item !== permission)
+        : [...current, permission],
+    );
   };
 
   const resetForm = () => {
@@ -163,11 +182,63 @@ const Admins = () => {
       password: "",
       permissions: [],
     });
+
     setError("");
+  };
+
+  const openPermissionEditor = (admin) => {
+    const currentPermissions = Array.isArray(admin.permissions)
+      ? admin.permissions.filter((permission) =>
+          ALL_PERMISSIONS.includes(permission),
+        )
+      : [];
+
+    setEditingAdmin(admin);
+    setEditPermissions(currentPermissions);
+    setError("");
+    setSuccess("");
+  };
+
+  const handleSavePermissions = async (event) => {
+    event.preventDefault();
+
+    if (!editingAdmin) return;
+
+    try {
+      setSavingPermissions(true);
+      setError("");
+      setSuccess("");
+
+      await api.patch(
+        `/admin/users/${editingAdmin.id}/permissions`,
+        {
+          permissions: editPermissions,
+        },
+      );
+
+      setSuccess(
+        `Permissions for ${
+          editingAdmin.fullName || editingAdmin.email
+        } were updated successfully.`,
+      );
+
+      setEditingAdmin(null);
+      setEditPermissions([]);
+
+      await fetchAdmins();
+    } catch (err) {
+      setError(
+        err.response?.data?.error?.message ||
+          "Unable to update administrator permissions. Please try again.",
+      );
+    } finally {
+      setSavingPermissions(false);
+    }
   };
 
   const handleSubmit = async (event) => {
     event.preventDefault();
+
     setError("");
     setSuccess("");
 
@@ -189,16 +260,17 @@ const Admins = () => {
       setSuccess(
         `Administrator ${
           createdAdmin?.fullName || form.full_name
-        } was created successfully.`
+        } was created successfully.`,
       );
 
       resetForm();
       setShowForm(false);
+
       await fetchAdmins();
     } catch (err) {
       setError(
         err.response?.data?.error?.message ||
-          "Unable to create administrator. Please try again."
+          "Unable to create administrator. Please try again.",
       );
     } finally {
       setLoading(false);
@@ -219,7 +291,7 @@ const Admins = () => {
         nextStatus === "DISABLED"
           ? "This administrator will immediately lose access to the dashboard."
           : "This administrator will regain access to the dashboard."
-      }`
+      }`,
     );
 
     if (!confirmed) return;
@@ -238,19 +310,60 @@ const Admins = () => {
           nextStatus === "DISABLED"
             ? "deactivated"
             : "reactivated"
-        } successfully.`
+        } successfully.`,
       );
 
       await fetchAdmins();
     } catch (err) {
       setError(
         err.response?.data?.error?.message ||
-          `Unable to ${action} administrator. Please try again.`
+          `Unable to ${action} administrator. Please try again.`,
       );
     } finally {
       setUpdatingAdminId(null);
     }
   };
+
+  const renderPermissionGroups = (
+    selectedPermissions,
+    onToggle,
+    disabled = false,
+  ) =>
+    PERMISSION_GROUPS.map((group) => (
+      <div
+        key={group.label}
+        className="rounded-lg border border-gray-200 p-4"
+      >
+        <h5 className="mb-3 text-sm font-medium">
+          {group.label}
+        </h5>
+
+        <div className="space-y-3">
+          {group.permissions.map((permission) => (
+            <label
+              key={permission.value}
+              className={`flex items-center gap-3 text-sm text-gray-700 ${
+                disabled
+                  ? "cursor-not-allowed opacity-60"
+                  : "cursor-pointer"
+              }`}
+            >
+              <input
+                type="checkbox"
+                checked={selectedPermissions.includes(
+                  permission.value,
+                )}
+                onChange={() => onToggle(permission.value)}
+                disabled={disabled}
+                className="h-4 w-4 accent-current"
+              />
+
+              {permission.label}
+            </label>
+          ))}
+        </div>
+      </div>
+    ));
 
   return (
     <div className="w-full p-6 md:p-8">
@@ -259,6 +372,7 @@ const Admins = () => {
           <h2 className="text-2xl font-semibold">
             Admin Management
           </h2>
+
           <p className="mt-1 text-sm text-gray-500">
             Manage platform administrators and their access.
           </p>
@@ -275,6 +389,7 @@ const Admins = () => {
               size={16}
               className={loadingAdmins ? "animate-spin" : ""}
             />
+
             Refresh
           </button>
 
@@ -323,6 +438,7 @@ const Admins = () => {
               <h3 className="text-lg font-semibold">
                 New Administrator
               </h3>
+
               <p className="mt-1 text-sm text-gray-500">
                 The new administrator must change their password
                 after signing in.
@@ -350,6 +466,7 @@ const Admins = () => {
               >
                 Full Name *
               </label>
+
               <input
                 id="full_name"
                 name="full_name"
@@ -369,6 +486,7 @@ const Admins = () => {
               >
                 Email Address *
               </label>
+
               <input
                 id="email"
                 name="email"
@@ -389,6 +507,7 @@ const Admins = () => {
               >
                 Phone Number
               </label>
+
               <input
                 id="phone"
                 name="phone"
@@ -408,6 +527,7 @@ const Admins = () => {
               >
                 Temporary Password *
               </label>
+
               <input
                 id="password"
                 name="password"
@@ -425,43 +545,19 @@ const Admins = () => {
           </div>
 
           <div className="mt-8">
-            <h4 className="font-semibold">Access Permissions</h4>
+            <h4 className="font-semibold">
+              Access Permissions
+            </h4>
+
             <p className="mt-1 text-sm text-gray-500">
               Choose the permissions this administrator should have.
             </p>
 
             <div className="mt-4 space-y-5">
-              {PERMISSION_GROUPS.map((group) => (
-                <div
-                  key={group.label}
-                  className="rounded-lg border border-gray-200 p-4"
-                >
-                  <h5 className="mb-3 text-sm font-medium">
-                    {group.label}
-                  </h5>
-
-                  <div className="space-y-3">
-                    {group.permissions.map((permission) => (
-                      <label
-                        key={permission.value}
-                        className="flex cursor-pointer items-center gap-3 text-sm text-gray-700"
-                      >
-                        <input
-                          type="checkbox"
-                          checked={form.permissions.includes(
-                            permission.value
-                          )}
-                          onChange={() =>
-                            togglePermission(permission.value)
-                          }
-                          className="h-4 w-4 accent-current"
-                        />
-                        {permission.label}
-                      </label>
-                    ))}
-                  </div>
-                </div>
-              ))}
+              {renderPermissionGroups(
+                form.permissions,
+                toggleFormPermission,
+              )}
             </div>
           </div>
 
@@ -484,16 +580,106 @@ const Admins = () => {
               className="inline-flex items-center justify-center gap-2 rounded-full bg-primary px-6 py-3 text-white disabled:cursor-not-allowed disabled:opacity-60"
             >
               <ShieldCheck size={18} />
-              {loading ? "Creating..." : "Create Administrator"}
+
+              {loading
+                ? "Creating..."
+                : "Create Administrator"}
             </button>
           </div>
         </form>
       )}
 
+      {editingAdmin && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (
+              event.target === event.currentTarget &&
+              !savingPermissions
+            ) {
+              setEditingAdmin(null);
+            }
+          }}
+        >
+          <form
+            onSubmit={handleSavePermissions}
+            className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-xl bg-white p-6 shadow-xl"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="edit-permissions-title"
+          >
+            <div className="mb-6 flex items-start justify-between gap-4">
+              <div>
+                <h3
+                  id="edit-permissions-title"
+                  className="text-lg font-semibold"
+                >
+                  Edit Administrator Permissions
+                </h3>
+
+                <p className="mt-1 text-sm text-gray-500">
+                  {editingAdmin.fullName || editingAdmin.email}
+                </p>
+
+                <p className="mt-2 text-sm text-gray-600">
+                  Select the access this administrator should have.
+                  Unchecked permissions will be removed.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setEditingAdmin(null)}
+                disabled={savingPermissions}
+                aria-label="Close permissions editor"
+                className="rounded-full p-2 text-gray-500 hover:bg-gray-100 disabled:opacity-50"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <div className="space-y-5">
+              {renderPermissionGroups(
+                editPermissions,
+                toggleEditPermission,
+                savingPermissions,
+              )}
+            </div>
+
+            <div className="mt-8 flex flex-col-reverse justify-end gap-3 sm:flex-row">
+              <button
+                type="button"
+                onClick={() => setEditingAdmin(null)}
+                disabled={savingPermissions}
+                className="rounded-full border border-gray-300 px-6 py-3 text-gray-700 disabled:opacity-50"
+              >
+                Cancel
+              </button>
+
+              <button
+                type="submit"
+                disabled={savingPermissions}
+                className="inline-flex items-center justify-center gap-2 rounded-full bg-primary px-6 py-3 text-white disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                <ShieldCheck size={18} />
+
+                {savingPermissions
+                  ? "Saving..."
+                  : "Save Changes"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
       <div className="mt-8 overflow-hidden rounded-xl border border-gray-200 bg-white">
         <div className="flex items-center justify-between border-b border-gray-200 p-5">
           <div>
-            <h3 className="font-semibold">Administrators</h3>
+            <h3 className="font-semibold">
+              Administrators
+            </h3>
+
             <p className="mt-1 text-sm text-gray-500">
               {loadingAdmins
                 ? "Loading administrators..."
@@ -513,6 +699,7 @@ const Admins = () => {
         ) : listError ? (
           <div className="p-6 text-sm text-red-600">
             <p>{listError}</p>
+
             <button
               type="button"
               onClick={fetchAdmins}
@@ -523,28 +710,51 @@ const Admins = () => {
           </div>
         ) : admins.length === 0 ? (
           <div className="p-10 text-center">
-            <p className="font-medium">No administrators found</p>
+            <p className="font-medium">
+              No administrators found
+            </p>
+
             <p className="mt-1 text-sm text-gray-500">
               Create an administrator to see them listed here.
             </p>
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[850px] text-left text-sm">
+            <table className="w-full min-w-[1050px] text-left text-sm">
               <thead className="bg-gray-50 text-gray-500">
                 <tr>
-                  <th className="px-5 py-4 font-medium">Name</th>
-                  <th className="px-5 py-4 font-medium">Email</th>
-                  <th className="px-5 py-4 font-medium">Role</th>
-                  <th className="px-5 py-4 font-medium">Status</th>
-                  <th className="px-5 py-4 font-medium">Date Created</th>
-                  <th className="px-5 py-4 font-medium">Actions</th>
+                  <th className="px-5 py-4 font-medium">
+                    Name
+                  </th>
+
+                  <th className="px-5 py-4 font-medium">
+                    Email
+                  </th>
+
+                  <th className="px-5 py-4 font-medium">
+                    Role
+                  </th>
+
+                  <th className="px-5 py-4 font-medium">
+                    Status
+                  </th>
+
+                  <th className="px-5 py-4 font-medium">
+                    Date Created
+                  </th>
+
+                  <th className="px-5 py-4 font-medium">
+                    Actions
+                  </th>
                 </tr>
               </thead>
 
               <tbody className="divide-y divide-gray-100">
                 {admins.map((admin) => (
-                  <tr key={admin.id} className="hover:bg-gray-50">
+                  <tr
+                    key={admin.id}
+                    className="hover:bg-gray-50"
+                  >
                     <td className="px-5 py-4 font-medium text-gray-800">
                       {admin.fullName || "Unnamed"}
                     </td>
@@ -554,7 +764,10 @@ const Admins = () => {
                     </td>
 
                     <td className="px-5 py-4 capitalize text-gray-600">
-                      {String(admin.role || "").replaceAll("_", " ")}
+                      {String(admin.role || "").replaceAll(
+                        "_",
+                        " ",
+                      )}
                     </td>
 
                     <td className="px-5 py-4">
@@ -574,22 +787,44 @@ const Admins = () => {
                     </td>
 
                     <td className="px-5 py-4">
-                      <button
-                        type="button"
-                        onClick={() => handleStatusChange(admin)}
-                        disabled={updatingAdminId !== null}
-                        className={`whitespace-nowrap rounded-full px-4 py-2 text-xs font-medium transition disabled:cursor-not-allowed disabled:opacity-50 ${
-                          admin.status === "ACTIVE"
-                            ? "border border-red-200 text-red-600 hover:bg-red-50"
-                            : "border border-green-200 text-green-700 hover:bg-green-50"
-                        }`}
-                      >
-                        {updatingAdminId === admin.id
-                          ? "Updating..."
-                          : admin.status === "ACTIVE"
-                            ? "Deactivate"
-                            : "Reactivate"}
-                      </button>
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            openPermissionEditor(admin)
+                          }
+                          disabled={
+                            updatingAdminId !== null ||
+                            savingPermissions
+                          }
+                          className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-blue-200 px-3 py-2 text-xs font-medium text-blue-700 hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          <Pencil size={13} />
+                          Edit Permissions
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleStatusChange(admin)
+                          }
+                          disabled={
+                            updatingAdminId !== null ||
+                            savingPermissions
+                          }
+                          className={`whitespace-nowrap rounded-full px-4 py-2 text-xs font-medium transition disabled:cursor-not-allowed disabled:opacity-50 ${
+                            admin.status === "ACTIVE"
+                              ? "border border-red-200 text-red-600 hover:bg-red-50"
+                              : "border border-green-200 text-green-700 hover:bg-green-50"
+                          }`}
+                        >
+                          {updatingAdminId === admin.id
+                            ? "Updating..."
+                            : admin.status === "ACTIVE"
+                              ? "Deactivate"
+                              : "Reactivate"}
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}

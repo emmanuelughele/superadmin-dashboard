@@ -45,11 +45,12 @@ export const AuthProvider = ({ children }) => {
     refreshProfile();
   }, [refreshProfile]);
 
-  const isSuperAdmin = user?.role === "SUPERADMIN";
+  const isSuperAdmin =
+    user?.role?.toLowerCase() === "superadmin";
 
   const hasPermission = useCallback(
     (permission) => {
-      if (user?.role === "SUPERADMIN") return true;
+      if (user?.role?.toLowerCase() === "superadmin") return true;
 
       return Array.isArray(user?.permissions) &&
         user.permissions.includes(permission);

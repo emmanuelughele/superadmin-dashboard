@@ -1,15 +1,74 @@
+
 import { useCallback, useEffect, useState } from "react";
 import { Plus, ShieldCheck, X, RefreshCw, Users } from "lucide-react";
 import api from "../services/api";
 
 const PERMISSION_GROUPS = [
   {
-    label: "Blog Management",
+    label: "Services",
     permissions: [
+      { value: "services.manage", label: "Manage services" },
+    ],
+  },
+  {
+    label: "Pricing & Offers",
+    permissions: [
+      { value: "pricing.manage", label: "Manage pricing" },
+      {
+        value: "installment_plans.manage",
+        label: "Manage installment plans",
+      },
+      {
+        value: "discount_codes.manage",
+        label: "Manage discount codes",
+      },
+    ],
+  },
+  {
+    label: "Bookings & Consultations",
+    permissions: [
+      { value: "bookings.view", label: "View bookings" },
+      { value: "bookings.manage", label: "Manage bookings" },
+      {
+        value: "consultations.view",
+        label: "View consultations",
+      },
+      {
+        value: "consultations.manage",
+        label: "Manage consultations",
+      },
+    ],
+  },
+  {
+    label: "Payments",
+    permissions: [
+      { value: "payments.view", label: "View payments" },
+      { value: "payments.manage", label: "Manage payments" },
+      { value: "refunds.manage", label: "Manage refunds" },
+    ],
+  },
+  {
+    label: "Content Management",
+    permissions: [
+      {
+        value: "testimonials.manage",
+        label: "Manage testimonials",
+      },
       { value: "blog.manage", label: "Manage blog posts" },
       {
         value: "blog_categories.manage",
         label: "Manage blog categories",
+      },
+      { value: "cms.manage", label: "Manage CMS" },
+    ],
+  },
+  {
+    label: "User Management",
+    permissions: [
+      { value: "users.manage", label: "Manage users" },
+      {
+        value: "contact_submissions.manage",
+        label: "Manage contact submissions",
       },
     ],
   },
@@ -36,6 +95,7 @@ const Admins = () => {
   const [admins, setAdmins] = useState([]);
   const [loadingAdmins, setLoadingAdmins] = useState(true);
   const [listError, setListError] = useState("");
+
   const [form, setForm] = useState({
     full_name: "",
     email: "",
@@ -43,9 +103,11 @@ const Admins = () => {
     password: "",
     permissions: [],
   });
+
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [updatingAdminId, setUpdatingAdminId] = useState(null);
 
   const fetchAdmins = useCallback(async () => {
     try {
@@ -140,6 +202,53 @@ const Admins = () => {
       );
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleStatusChange = async (admin) => {
+    const nextStatus =
+      admin.status === "ACTIVE" ? "DISABLED" : "ACTIVE";
+
+    const action =
+      nextStatus === "DISABLED" ? "deactivate" : "reactivate";
+
+    const adminName = admin.fullName || admin.email;
+
+    const confirmed = window.confirm(
+      `Are you sure you want to ${action} ${adminName}? ${
+        nextStatus === "DISABLED"
+          ? "This administrator will immediately lose access to the dashboard."
+          : "This administrator will regain access to the dashboard."
+      }`
+    );
+
+    if (!confirmed) return;
+
+    try {
+      setUpdatingAdminId(admin.id);
+      setError("");
+      setSuccess("");
+
+      await api.patch(`/admin/users/${admin.id}/status`, {
+        status: nextStatus,
+      });
+
+      setSuccess(
+        `Administrator ${adminName} was ${
+          nextStatus === "DISABLED"
+            ? "deactivated"
+            : "reactivated"
+        } successfully.`
+      );
+
+      await fetchAdmins();
+    } catch (err) {
+      setError(
+        err.response?.data?.error?.message ||
+          `Unable to ${action} administrator. Please try again.`
+      );
+    } finally {
+      setUpdatingAdminId(null);
     }
   };
 
@@ -421,7 +530,7 @@ const Admins = () => {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[700px] text-left text-sm">
+            <table className="w-full min-w-[850px] text-left text-sm">
               <thead className="bg-gray-50 text-gray-500">
                 <tr>
                   <th className="px-5 py-4 font-medium">Name</th>
@@ -429,6 +538,7 @@ const Admins = () => {
                   <th className="px-5 py-4 font-medium">Role</th>
                   <th className="px-5 py-4 font-medium">Status</th>
                   <th className="px-5 py-4 font-medium">Date Created</th>
+                  <th className="px-5 py-4 font-medium">Actions</th>
                 </tr>
               </thead>
 
@@ -438,12 +548,15 @@ const Admins = () => {
                     <td className="px-5 py-4 font-medium text-gray-800">
                       {admin.fullName || "Unnamed"}
                     </td>
+
                     <td className="px-5 py-4 text-gray-600">
                       {admin.email}
                     </td>
+
                     <td className="px-5 py-4 capitalize text-gray-600">
                       {String(admin.role || "").replaceAll("_", " ")}
                     </td>
+
                     <td className="px-5 py-4">
                       <span
                         className={`inline-flex rounded-full px-3 py-1 text-xs font-medium ${
@@ -455,8 +568,28 @@ const Admins = () => {
                         {admin.status || "Unknown"}
                       </span>
                     </td>
+
                     <td className="px-5 py-4 text-gray-600">
                       {formatDate(admin.createdAt)}
+                    </td>
+
+                    <td className="px-5 py-4">
+                      <button
+                        type="button"
+                        onClick={() => handleStatusChange(admin)}
+                        disabled={updatingAdminId !== null}
+                        className={`whitespace-nowrap rounded-full px-4 py-2 text-xs font-medium transition disabled:cursor-not-allowed disabled:opacity-50 ${
+                          admin.status === "ACTIVE"
+                            ? "border border-red-200 text-red-600 hover:bg-red-50"
+                            : "border border-green-200 text-green-700 hover:bg-green-50"
+                        }`}
+                      >
+                        {updatingAdminId === admin.id
+                          ? "Updating..."
+                          : admin.status === "ACTIVE"
+                            ? "Deactivate"
+                            : "Reactivate"}
+                      </button>
                     </td>
                   </tr>
                 ))}

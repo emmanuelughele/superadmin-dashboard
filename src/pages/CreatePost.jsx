@@ -1,6 +1,6 @@
 
 import { useCallback, useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowLeft, Eye, Upload, X } from "lucide-react";
 import api from "../services/api";
 
@@ -14,12 +14,20 @@ const initialForm = {
 
 const CreatePost = () => {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+
+  const editPostId = searchParams.get("edit");
+  const isEditMode = Boolean(editPostId);
 
   const [form, setForm] = useState(initialForm);
   const [categories, setCategories] = useState([]);
   const [isFeatured, setIsFeatured] = useState(false);
+  const [originalStatus, setOriginalStatus] = useState("draft");
+
   const [loadingCategories, setLoadingCategories] = useState(true);
+  const [loadingPost, setLoadingPost] = useState(isEditMode);
   const [saving, setSaving] = useState(false);
+
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [preview, setPreview] = useState(false);
@@ -48,9 +56,51 @@ const CreatePost = () => {
     }
   }, []);
 
+  const loadPost = useCallback(async () => {
+    if (!editPostId) return;
+
+    setLoadingPost(true);
+    setError("");
+
+    try {
+      const response = await api.get(
+        `/blog/admin/posts/${editPostId}`
+      );
+
+      const post = response.data?.data;
+
+      if (!post?.id) {
+        throw new Error("Unable to retrieve this blog post.");
+      }
+
+      setForm({
+        title: post.title || "",
+        excerpt: post.excerpt || "",
+        body: post.body || "",
+        categoryId: post.categoryId || "",
+        coverImageUrl: post.coverImageUrl || "",
+      });
+
+      setIsFeatured(Boolean(post.featured));
+      setOriginalStatus(post.status || "draft");
+    } catch (err) {
+      setError(
+        err.response?.data?.error?.message ||
+          err.message ||
+          "Unable to load this blog post."
+      );
+    } finally {
+      setLoadingPost(false);
+    }
+  }, [editPostId]);
+
   useEffect(() => {
     loadCategories();
   }, [loadCategories]);
+
+  useEffect(() => {
+    loadPost();
+  }, [loadPost]);
 
   const handleChange = (event) => {
     const { name, value } = event.target;
@@ -71,28 +121,15 @@ const CreatePost = () => {
       !form.body.trim() ||
       !form.categoryId
     ) {
-      setError("Please complete the title, excerpt, description, and category.");
+      setError(
+        "Please complete the title, excerpt, description, and category."
+      );
       return;
     }
 
     if (isFeatured && !publish) {
       setError("Publish the post before featuring it on the website.");
       return;
-    }
-
-    if (isFeatured && publish) {
-      const featuredResponse = await api
-        .get("/blog/featured")
-        .catch(() => null);
-
-      const featuredPosts = featuredResponse?.data?.data;
-
-      if (Array.isArray(featuredPosts) && featuredPosts.length >= 3) {
-        setError(
-          "The website already has three featured posts. Unfeature another post before featuring this one."
-        );
-        return;
-      }
     }
 
     setSaving(true);
@@ -103,38 +140,70 @@ const CreatePost = () => {
         excerpt: form.excerpt.trim(),
         body: form.body.trim(),
         categoryId: form.categoryId,
-        ...(form.coverImageUrl.trim()
-          ? { coverImageUrl: form.coverImageUrl.trim() }
-          : {}),
+        coverImageUrl: form.coverImageUrl.trim() || null,
       };
 
-      // The backend creates every new post as a draft.
-      const createResponse = await api.post("/blog/posts", payload);
-      const post = createResponse.data?.data;
+      // Check the featured-post limit before publishing or featuring.
+      if (isFeatured && publish) {
+        const featuredResponse = await api.get("/blog/featured");
+        const featuredPosts = featuredResponse.data?.data;
 
-      if (!post?.id) {
-        throw new Error("The post was created, but the server did not return its ID.");
+        if (Array.isArray(featuredPosts)) {
+          const alreadyFeatured = featuredPosts.some(
+            (post) => post.id === editPostId
+          );
+
+          if (featuredPosts.length >= 3 && !alreadyFeatured) {
+            setError(
+              "The website already has three featured posts. Unfeature another post before featuring this one."
+            );
+            return;
+          }
+        }
       }
 
-      // Publish only after draft creation succeeds.
-      if (publish) {
-        await api.patch(`/blog/posts/${post.id}`, {
-          status: "published",
-          ...(isFeatured ? { featured: true } : {}),
+      if (isEditMode) {
+        // Update the existing post instead of creating a duplicate.
+        await api.patch(`/blog/posts/${editPostId}`, {
+          ...payload,
+          status: publish ? "published" : "draft",
+          featured: publish ? isFeatured : false,
         });
+      } else {
+        // New posts are created as drafts by the backend.
+        const createResponse = await api.post(
+          "/blog/posts",
+          payload
+        );
+
+        const post = createResponse.data?.data;
+
+        if (!post?.id) {
+          throw new Error(
+            "The post was created, but the server did not return its ID."
+          );
+        }
+
+        // Publish the newly created post if requested.
+        if (publish) {
+          await api.patch(`/blog/posts/${post.id}`, {
+            status: "published",
+            ...(isFeatured ? { featured: true } : {}),
+          });
+        }
       }
 
-      setNotice(
-        publish
+      const successMessage = isEditMode
+        ? publish
+          ? "Your post has been updated and published successfully."
+          : "Your post has been saved as a draft successfully."
+        : publish
           ? "Your post has been published successfully."
-          : "Your draft has been saved successfully."
-      );
+          : "Your draft has been saved successfully.";
 
       navigate("/dashboard/posts", {
         state: {
-          notice: publish
-            ? "Your post has been published successfully."
-            : "Your draft has been saved successfully.",
+          notice: successMessage,
         },
       });
     } catch (err) {
@@ -148,16 +217,36 @@ const CreatePost = () => {
     }
   };
 
+  if (loadingPost) {
+    return (
+      <div className="w-full p-8 text-center text-gray-500">
+        Loading blog post...
+      </div>
+    );
+  }
+
   return (
     <div className="w-full p-8">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
-        <Link
-          to="/dashboard/posts"
-          className="flex items-center gap-2 text-sm text-gray-600"
-        >
-          <ArrowLeft size={16} />
-          Back to dashboard
-        </Link>
+        <div>
+          <Link
+            to="/dashboard/posts"
+            className="flex items-center gap-2 text-sm text-gray-600"
+          >
+            <ArrowLeft size={16} />
+            Back to dashboard
+          </Link>
+
+          <h2 className="mt-4 text-2xl font-semibold">
+            {isEditMode ? "Edit Blog Post" : "Create New Blog Post"}
+          </h2>
+
+          {isEditMode && (
+            <p className="mt-1 text-sm text-gray-500">
+              Current status: {originalStatus}
+            </p>
+          )}
+        </div>
 
         <div className="flex flex-wrap items-center gap-3">
           <button
@@ -171,7 +260,7 @@ const CreatePost = () => {
 
           <button
             type="button"
-            disabled={saving}
+            disabled={saving || loadingCategories}
             onClick={() => handleSave(false)}
             className="rounded-full border px-4 py-2 text-sm disabled:opacity-50"
           >
@@ -180,11 +269,15 @@ const CreatePost = () => {
 
           <button
             type="button"
-            disabled={saving}
+            disabled={saving || loadingCategories}
             onClick={() => handleSave(true)}
             className="rounded-full bg-primary px-5 py-2 text-sm text-white disabled:opacity-50"
           >
-            {saving ? "Saving..." : "Publish"}
+            {saving
+              ? "Saving..."
+              : originalStatus === "published" && isEditMode
+                ? "Save & Publish"
+                : "Publish"}
           </button>
         </div>
       </div>
@@ -195,6 +288,7 @@ const CreatePost = () => {
           className="mb-5 flex items-start justify-between gap-3 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700"
         >
           <span>{error}</span>
+
           <button
             type="button"
             onClick={() => setError("")}
@@ -214,12 +308,15 @@ const CreatePost = () => {
       {preview ? (
         <article className="rounded-xl border bg-white p-8">
           <p className="mb-3 text-sm text-gray-500">
-            {categories.find((item) => item.id === form.categoryId)?.name ||
-              "No category selected"}
+            {categories.find(
+              (item) => item.id === form.categoryId
+            )?.name || "No category selected"}
           </p>
+
           <h1 className="text-3xl font-bold">
             {form.title || "Your post title"}
           </h1>
+
           <p className="mt-4 text-lg text-gray-600">
             {form.excerpt || "Your brief excerpt will appear here."}
           </p>
@@ -227,7 +324,7 @@ const CreatePost = () => {
           {form.coverImageUrl && (
             <img
               src={form.coverImageUrl}
-              alt=""
+              alt={form.title}
               className="mt-6 max-h-96 w-full rounded-lg object-cover"
             />
           )}
@@ -245,6 +342,7 @@ const CreatePost = () => {
             >
               Title *
             </label>
+
             <input
               id="post-title"
               name="title"
@@ -265,6 +363,7 @@ const CreatePost = () => {
             >
               Brief Excerpt *
             </label>
+
             <input
               id="post-excerpt"
               name="excerpt"
@@ -284,6 +383,7 @@ const CreatePost = () => {
             >
               Description *
             </label>
+
             <textarea
               id="post-body"
               name="body"
@@ -294,6 +394,7 @@ const CreatePost = () => {
               className="input w-full resize-y"
               placeholder="Write your blog post here..."
             />
+
             <p className="mt-1 text-xs text-gray-400">
               {form.body.length} characters
             </p>
@@ -308,6 +409,7 @@ const CreatePost = () => {
             >
               Category *
             </label>
+
             <select
               id="post-category"
               name="categoryId"
@@ -322,12 +424,14 @@ const CreatePost = () => {
                   ? "Loading categories..."
                   : "Select category"}
               </option>
+
               {categories.map((category) => (
                 <option key={category.id} value={category.id}>
                   {category.name}
                 </option>
               ))}
             </select>
+
             {!loadingCategories && categories.length === 0 && (
               <p className="mt-2 text-sm text-amber-700">
                 Create a blog category before creating a post.
@@ -342,6 +446,7 @@ const CreatePost = () => {
             >
               Cover Image URL
             </label>
+
             <input
               id="cover-image-url"
               name="coverImageUrl"
@@ -351,14 +456,17 @@ const CreatePost = () => {
               className="input w-full"
               placeholder="https://example.com/image.jpg"
             />
+
             <div className="mt-3 rounded-xl border-2 border-dashed p-6 text-center">
               <Upload
                 className="mx-auto mb-3 text-primary"
                 size={28}
               />
+
               <p className="text-sm text-gray-600">
-                Image file uploads will be enabled after storage is configured.
+                Image file uploads are not enabled here yet.
               </p>
+
               <p className="mt-1 text-xs text-gray-400">
                 For now, provide a publicly accessible image URL above.
               </p>
@@ -370,6 +478,7 @@ const CreatePost = () => {
               <p className="text-sm text-gray-700">
                 Feature this post on the website
               </p>
+
               <p className="mt-1 text-xs text-gray-500">
                 Only published posts can be featured. A maximum of three
                 featured posts is allowed.

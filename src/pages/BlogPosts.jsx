@@ -106,6 +106,29 @@ const BlogPosts = () => {
     }
   };
 
+  const handleDelete = async (post) => {
+  const confirmed = window.confirm(
+    `Are you sure you want to permanently delete "${post.title}"? This action cannot be undone.`
+  );
+
+  if (!confirmed) return;
+
+  setUpdatingId(post.id);
+  setError("");
+
+  try {
+    await api.delete(`/blog/posts/${post.id}`);
+    await loadData();
+  } catch (err) {
+    setError(
+      err.response?.data?.error?.message ||
+        "Unable to delete this post."
+    );
+  } finally {
+    setUpdatingId(null);
+  }
+};
+
   const filteredPosts = posts.filter((post) => {
     if (
       categoryFilter !== "all" &&
@@ -255,20 +278,38 @@ const BlogPosts = () => {
                         {post.status}
                       </span>
                     </td>
-                    <td className="p-4">
-                      <button
-                        type="button"
-                        disabled={updatingId === post.id}
-                        onClick={() => handleStatusChange(post)}
-                        className="font-medium text-primary disabled:opacity-50"
-                      >
-                        {updatingId === post.id
-                          ? "Updating..."
-                          : post.status === "published"
-                            ? "Unpublish"
-                            : "Publish"}
-                      </button>
-                    </td>
+                   <td className="p-4">
+  <div className="flex flex-wrap items-center gap-3">
+    <Link
+      to={`/dashboard/create-post?edit=${post.id}`}
+      className="font-medium text-blue-600 hover:underline"
+    >
+      Edit
+    </Link>
+
+    <button
+      type="button"
+      disabled={updatingId === post.id}
+      onClick={() => handleStatusChange(post)}
+      className="font-medium text-primary disabled:opacity-50"
+    >
+      {updatingId === post.id
+        ? "Updating..."
+        : post.status === "published"
+          ? "Unpublish"
+          : "Publish"}
+    </button>
+
+    <button
+      type="button"
+      disabled={updatingId === post.id}
+      onClick={() => handleDelete(post)}
+      className="font-medium text-red-600 hover:underline disabled:opacity-50"
+    >
+      {updatingId === post.id ? "Deleting..." : "Delete"}
+    </button>
+  </div>
+</td>
                   </tr>
                 );
               })

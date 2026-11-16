@@ -42,6 +42,7 @@ const emptyForm = {
   basePriceUsd: "",
   serviceCountryCode: "",
   status: "INACTIVE",
+  isFeatured: false,
   prices: { NGN: "", GBP: "", CAD: "", AUD: "" },
   media: [],
 };
@@ -205,6 +206,7 @@ const ServicePricing = () => {
       basePriceUsd: toDisplayAmount(service.basePriceUsd),
       serviceCountryCode: service.serviceCountryCode || "",
       status: service.status || "INACTIVE",
+      isFeatured: service.isFeatured ?? false,
       prices: {
         NGN: toDisplayAmount(service.prices?.NGN),
         GBP: toDisplayAmount(service.prices?.GBP),
@@ -429,6 +431,7 @@ const ServicePricing = () => {
         prices,
         serviceCountryCode: form.serviceCountryCode || null,
         status: form.status,
+        isFeatured: form.isFeatured,
         media: normalizeMedia(form.media),
       };
 
@@ -626,6 +629,29 @@ const ServicePricing = () => {
               >
                 <option value="INACTIVE">Inactive</option>
                 <option value="ACTIVE">Active</option>
+              </select>
+            </div>
+            <div>
+              <label
+                htmlFor="service-featured"
+                className="text-sm text-gray-600"
+              >
+                Featured on Homepage
+              </label>
+
+              <select
+                id="service-featured"
+                value={form.isFeatured ? "true" : "false"}
+                onChange={(event) =>
+                  setForm((current) => ({
+                    ...current,
+                    isFeatured: event.target.value === "true",
+                  }))
+                }
+                className="input mt-1 w-full"
+              >
+                <option value="false">No</option>
+                <option value="true">Yes</option>
               </select>
             </div>
 
@@ -962,6 +988,7 @@ const ServicePricing = () => {
               <th className="px-5 py-4 font-medium">Base Price</th>
               <th className="px-5 py-4 font-medium">Overrides</th>
               <th className="px-5 py-4 font-medium">Status</th>
+              <th className="px-5 py-4 font-medium">Homepage</th>
               <th className="px-5 py-4 font-medium">Created</th>
               <th className="px-5 py-4 font-medium">Action</th>
             </tr>
@@ -971,7 +998,7 @@ const ServicePricing = () => {
             {loading ? (
               <tr>
                 <td
-                  colSpan={7}
+                  colSpan={8}
                   className="p-10 text-center text-gray-500"
                 >
                   Loading services...
@@ -980,7 +1007,7 @@ const ServicePricing = () => {
             ) : services.length === 0 ? (
               <tr>
                 <td
-                  colSpan={7}
+                  colSpan={8}
                   className="p-10 text-center text-gray-500"
                 >
                   No services found for these filters.
@@ -1041,6 +1068,16 @@ const ServicePricing = () => {
                       }`}
                     >
                       {service.status}
+                    </span>
+                  </td>
+
+                  <td className="px-5 py-4">
+                    <span className={`rounded-full px-3 py-1 text-xs font-medium ${
+                      service.isFeatured
+                        ? "bg-purple-50 text-purple-700"
+                        : "bg-gray-100 text-gray-600"
+                    }`}>
+                      {service.isFeatured ? "FEATURED" : "NOT FEATURED"}
                     </span>
                   </td>
 

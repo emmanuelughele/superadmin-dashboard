@@ -1,4 +1,4 @@
-﻿import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 
 import Login from "./pages/Login";
 import Overview from "./pages/Overview";
@@ -8,6 +8,7 @@ import BlogPosts from "./pages/BlogPosts";
 import CreatePost from "./pages/CreatePost";
 import BlogCategories from "./pages/BlogCategories";
 import ConsultationBookings from "./pages/ConsultationBookings";
+import ConsultationPricing from "./pages/ConsultationPricing";
 import ServicePayments from "./pages/ServicePayments";
 import Payments from "./pages/Payments";
 import CountryServices from "./pages/CountryServices";
@@ -85,6 +86,15 @@ function App() {
               </ProtectedPage>
             }
           />
+          <Route
+            path="consultation-pricing"
+            element={
+              <ProtectedPage permission="cms.manage" title="Consultation pricing">
+                <ConsultationPricing />
+              </ProtectedPage>
+            }
+          />
+
 
           <Route
             path="payments-service"

@@ -1,4 +1,4 @@
-﻿import { useState } from "react";
+import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import {
   LayoutDashboard,
@@ -52,6 +52,7 @@ const Sidebar = () => {
   const pricingLinks = [
     { label: "Country Services", path: "/dashboard/country-services", permission: "services.manage" },
     { label: "Service Pricing", path: "/dashboard/service-pricing", permission: "pricing.manage" },
+    { label: "Consultation Pricing", path: "/dashboard/consultation-pricing", permission: "cms.manage" },
     { label: "Installment Plans", path: "/dashboard/installments", permission: "installment_plans.manage" },
     { label: "Discount Codes", path: "/dashboard/discounts", permission: "discount_codes.manage" },
   ].filter((item) => canView(item.permission));

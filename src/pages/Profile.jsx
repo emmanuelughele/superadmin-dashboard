@@ -1,4 +1,4 @@
-﻿import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { CheckCircle2, RefreshCw, ShieldCheck, Upload } from "lucide-react";
 import api from "../services/api";
 
@@ -28,11 +28,11 @@ const Profile = () => {
   const [notifications, setNotifications] = useState({
     push: true,
     email: true,
-    twoFactor: true,
   });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [passwordSaving, setPasswordSaving] = useState(false);
+  const [twoFactorSaving, setTwoFactorSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -79,7 +79,7 @@ const Profile = () => {
       setSuccess("");
 
       const presignResponse = await api.post("/public/uploads/presign", {
-        purpose: "PROFILE_PIC",
+        purpose: "profile-pic",
         contentType: file.type,
       });
 
@@ -165,6 +165,30 @@ const Profile = () => {
     }
   };
 
+  const updateTwoFactor = async (value) => {
+    try {
+      setTwoFactorSaving(true);
+      setError("");
+      setSuccess("");
+
+      const response = await api.patch("/admin/users/profile", {
+        otp_enabled: value,
+      });
+
+      const data = response.data?.data;
+      setProfile((current) => ({
+        ...current,
+        ...(data || {}),
+        otpEnabled: data?.otpEnabled ?? value,
+      }));
+
+      setSuccess(`Two-step verification ${value ? "enabled" : "disabled"}.`);
+    } catch (err) {
+      setError(getError(err, "Could not update two-step verification."));
+    } finally {
+      setTwoFactorSaving(false);
+    }
+  };
   const updatePassword = async (event) => {
     event.preventDefault();
 
@@ -372,6 +396,7 @@ const Profile = () => {
           </div>
         </form>
       ) : activeTab === "security" ? (
+        <div>
         <form onSubmit={updatePassword} className="mt-7 max-w-xl">
           <div className="mb-5 flex items-start gap-3 rounded-lg bg-gray-50 p-4">
             <ShieldCheck size={20} className="mt-0.5 shrink-0 text-gray-500" />
@@ -454,6 +479,23 @@ const Profile = () => {
             {passwordSaving ? "Updating..." : "Update Password"}
           </button>
         </form>
+
+        <div className="mt-6 max-w-xl rounded-xl border border-gray-200 bg-white p-5 sm:p-6">
+          <h3 className="font-semibold">Two-step verification</h3>
+          <p className="mt-1 text-sm text-gray-500">
+            Add an extra layer of security when signing in to your staff account.
+          </p>
+          <div className="mt-5">
+            <ToggleItem
+              title="2-step verification"
+              desc={twoFactorSaving ? "Saving your preference..." : "Require a verification code when signing in."}
+              enabled={Boolean(profile.otpEnabled)}
+              disabled={twoFactorSaving}
+              onChange={updateTwoFactor}
+            />
+          </div>
+        </div>
+        </div>
       ) : (
         <div className="mt-7 max-w-2xl rounded-xl border border-gray-200 bg-white p-5 sm:p-6">
           <h3 className="font-semibold">Notification Preferences</h3>
@@ -478,14 +520,7 @@ const Profile = () => {
                 setNotifications((current) => ({ ...current, email: value }))
               }
             />
-            <ToggleItem
-              title="2-step verification"
-              desc="Two-step verification is managed by the authentication system."
-              enabled={notifications.twoFactor}
-              onChange={(value) =>
-                setNotifications((current) => ({ ...current, twoFactor: value }))
-              }
-            />
+
           </div>
         </div>
       )}
@@ -493,7 +528,7 @@ const Profile = () => {
   );
 };
 
-const ToggleItem = ({ title, desc, enabled, onChange }) => (
+const ToggleItem = ({ title, desc, enabled, onChange, disabled = false }) => (
   <div className="flex items-center justify-between gap-4">
     <div>
       <h4 className="text-sm font-medium">{title}</h4>
@@ -505,8 +540,9 @@ const ToggleItem = ({ title, desc, enabled, onChange }) => (
       role="switch"
       aria-checked={enabled}
       aria-label={title}
+      disabled={disabled}
       onClick={() => onChange(!enabled)}
-      className={`relative h-6 w-11 shrink-0 rounded-full transition ${
+      className={`relative h-6 w-11 shrink-0 rounded-full transition disabled:cursor-not-allowed disabled:opacity-50 ${
         enabled ? "bg-primary" : "bg-gray-300"
       }`}
     >
@@ -520,5 +556,3 @@ const ToggleItem = ({ title, desc, enabled, onChange }) => (
 );
 
 export default Profile;
-
-

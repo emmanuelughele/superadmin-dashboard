@@ -1,4 +1,4 @@
-
+﻿
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowLeft, Eye, Upload, X } from "lucide-react";
@@ -27,6 +27,7 @@ const CreatePost = () => {
   const [loadingCategories, setLoadingCategories] = useState(true);
   const [loadingPost, setLoadingPost] = useState(isEditMode);
   const [saving, setSaving] = useState(false);
+  const [uploadingImage, setUploadingImage] = useState(false);
 
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -111,7 +112,71 @@ const CreatePost = () => {
     }));
   };
 
+  const handleCoverImageUpload = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+
+    if (!file) return;
+
+    const allowedTypes = ["image/png", "image/jpeg", "image/webp"];
+
+    if (!allowedTypes.includes(file.type)) {
+      setError("Please upload a PNG, JPG, or WebP image.");
+      return;
+    }
+
+    setError("");
+    setNotice("");
+    setUploadingImage(true);
+
+    try {
+      const presignResponse = await api.post("/public/uploads/presign", {
+        purpose: "blog-cover",
+        contentType: file.type,
+      });
+
+      const upload = presignResponse.data?.data;
+
+      if (!upload?.uploadUrl || !upload?.publicUrl || !upload?.key) {
+        throw new Error("Unable to prepare the image upload.");
+      }
+
+      if (file.size > upload.maxBytes) {
+        throw new Error("Image must not exceed 5 MB.");
+      }
+
+      const uploadResponse = await fetch(upload.uploadUrl, {
+        method: "PUT",
+        headers: { "Content-Type": file.type },
+        body: file,
+      });
+
+      if (!uploadResponse.ok) {
+        throw new Error("Image upload failed. Please try again.");
+      }
+
+      await api.post("/public/uploads/confirm", {
+        key: upload.key,
+      });
+
+      setForm((current) => ({
+        ...current,
+        coverImageUrl: upload.publicUrl,
+      }));
+
+      setNotice("Cover image uploaded successfully.");
+    } catch (err) {
+      setError(
+        err.response?.data?.error?.message ||
+          err.message ||
+          "Unable to upload cover image."
+      );
+    } finally {
+      setUploadingImage(false);
+    }
+  };
   const handleSave = async (publish = false) => {
+    if (uploadingImage) return;
     setError("");
     setNotice("");
 
@@ -260,7 +325,7 @@ const CreatePost = () => {
 
           <button
             type="button"
-            disabled={saving || loadingCategories}
+            disabled={saving || loadingCategories || uploadingImage}
             onClick={() => handleSave(false)}
             className="rounded-full border px-4 py-2 text-sm disabled:opacity-50"
           >
@@ -269,7 +334,7 @@ const CreatePost = () => {
 
           <button
             type="button"
-            disabled={saving || loadingCategories}
+            disabled={saving || loadingCategories || uploadingImage}
             onClick={() => handleSave(true)}
             className="rounded-full bg-primary px-5 py-2 text-sm text-white disabled:opacity-50"
           >
@@ -458,18 +523,46 @@ const CreatePost = () => {
             />
 
             <div className="mt-3 rounded-xl border-2 border-dashed p-6 text-center">
-              <Upload
-                className="mx-auto mb-3 text-primary"
-                size={28}
-              />
+              <Upload className="mx-auto mb-3 text-primary" size={28} />
 
-              <p className="text-sm text-gray-600">
-                Image file uploads are not enabled here yet.
+              <label className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-primary px-5 py-2 text-sm text-white">
+                <Upload size={16} />
+                {uploadingImage ? "Uploading image..." : "Choose image"}
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  onChange={handleCoverImageUpload}
+                  disabled={uploadingImage || saving}
+                  className="hidden"
+                />
+              </label>
+
+              <p className="mt-2 text-xs text-gray-500">
+                PNG, JPG or WebP. Maximum size: 5 MB.
               </p>
 
-              <p className="mt-1 text-xs text-gray-400">
-                For now, provide a publicly accessible image URL above.
-              </p>
+              {form.coverImageUrl && (
+                <div className="mt-4">
+                  <img
+                    src={form.coverImageUrl}
+                    alt="Cover image preview"
+                    className="mx-auto max-h-48 w-full rounded-lg object-cover"
+                  />
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setForm((current) => ({
+                        ...current,
+                        coverImageUrl: "",
+                      }))
+                    }
+                    disabled={uploadingImage || saving}
+                    className="mt-2 text-sm text-red-600 disabled:opacity-50"
+                  >
+                    Remove cover image
+                  </button>
+                </div>
+              )}
             </div>
           </div>
 
@@ -508,3 +601,6 @@ const CreatePost = () => {
 };
 
 export default CreatePost;
+
+
+

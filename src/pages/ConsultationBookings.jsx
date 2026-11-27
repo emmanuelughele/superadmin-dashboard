@@ -1,4 +1,4 @@
-﻿
+
 import { useCallback, useEffect, useState } from "react";
 import api from "../services/api";
 
@@ -210,6 +210,8 @@ const ConsultationBookings = () => {
       "Booking ID",
       "Client",
       "Email",
+      "Phone Number",
+      "Country",
       "Consultation Type",
       "Scheduled At",
       "Payment Status",
@@ -220,6 +222,8 @@ const ConsultationBookings = () => {
       booking.bookingId,
       booking.clientName,
       booking.clientEmail,
+      booking.phoneNumber,
+      booking.countryCode,
       booking.consultationType,
       booking.scheduledAt,
       booking.paymentStatus,
@@ -408,7 +412,7 @@ const ConsultationBookings = () => {
 
       {/* Bookings table */}
       <div className="mt-6 overflow-x-auto rounded-xl border border-gray-100 bg-white shadow-sm">
-        <table className="w-full min-w-[1050px] text-left text-sm">
+        <table className="w-full min-w-[1250px] text-left text-sm">
           <thead className="bg-gray-50 text-xs uppercase text-gray-500">
             <tr>
               <th className="p-4">
@@ -429,6 +433,8 @@ const ConsultationBookings = () => {
 
               <th className="p-4">Booking ID</th>
               <th className="p-4">Client</th>
+              <th className="p-4">Phone</th>
+              <th className="p-4">Country</th>
               <th className="p-4">Consultation Type</th>
               <th className="p-4">Date &amp; Time</th>
               <th className="p-4">Payment</th>
@@ -441,7 +447,7 @@ const ConsultationBookings = () => {
             {loading ? (
               <tr>
                 <td
-                  colSpan={8}
+                  colSpan={10}
                   className="p-10 text-center text-gray-500"
                 >
                   Loading consultation bookings...
@@ -450,7 +456,7 @@ const ConsultationBookings = () => {
             ) : bookings.length === 0 ? (
               <tr>
                 <td
-                  colSpan={8}
+                  colSpan={10}
                   className="p-10 text-center text-gray-500"
                 >
                   {error
@@ -506,6 +512,14 @@ const ConsultationBookings = () => {
                           {booking.clientEmail}
                         </div>
                       )}
+                    </td>
+
+                    <td className="whitespace-nowrap p-4">
+                      {booking.phoneNumber || "—"}
+                    </td>
+
+                    <td className="p-4">
+                      {booking.countryCode || "—"}
                     </td>
 
                     <td className="p-4">
@@ -702,6 +716,22 @@ const ConsultationBookings = () => {
 
                         <p className="mt-1 break-all font-medium text-gray-900">
                           {selectedBooking.clientEmail || "Not provided"}
+                        </p>
+                      </div>
+
+                      <div>
+                        <p className="text-xs text-gray-500">Phone number</p>
+
+                        <p className="mt-1 font-medium text-gray-900">
+                          {selectedBooking.phoneNumber || "Not provided"}
+                        </p>
+                      </div>
+
+                      <div>
+                        <p className="text-xs text-gray-500">Country</p>
+
+                        <p className="mt-1 font-medium text-gray-900">
+                          {selectedBooking.countryCode || "Not provided"}
                         </p>
                       </div>
 

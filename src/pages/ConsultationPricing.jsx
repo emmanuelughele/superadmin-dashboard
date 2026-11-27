@@ -1,8 +1,17 @@
-import { useEffect, useState } from "react";
+﻿import { useEffect, useState } from "react";
 import api from "../services/api";
+
+const COUNTRIES = [
+  { code: "NG", name: "Nigeria", currency: "NGN", symbol: "₦" },
+  { code: "GB", name: "United Kingdom", currency: "GBP", symbol: "£" },
+  { code: "US", name: "United States", currency: "USD", symbol: "$" },
+  { code: "CA", name: "Canada", currency: "CAD", symbol: "CA$" },
+  { code: "AU", name: "Australia", currency: "AUD", symbol: "A$" },
+];
 
 const ConsultationPricing = () => {
   const [fee, setFee] = useState("");
+  const [countryPrices, setCountryPrices] = useState({});
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -16,11 +25,25 @@ const ConsultationPricing = () => {
       try {
         const response = await api.get("/consultations/admin/pricing");
         const data = response.data?.data ?? response.data;
-        const minorUnits = data?.baseFeeUsdMinor;
 
-        if (minorUnits !== undefined && minorUnits !== null) {
-          setFee((Number(minorUnits) / 100).toFixed(2));
+        if (data?.baseFeeUsdMinor != null) {
+          setFee((Number(data.baseFeeUsdMinor) / 100).toFixed(2));
         }
+
+        const savedPrices = data?.countryPrices ?? {};
+        const displayPrices = {};
+
+        for (const country of COUNTRIES) {
+          const minorUnits = savedPrices[country.code];
+
+          if (minorUnits != null) {
+            displayPrices[country.code] = (Number(minorUnits) / 100).toFixed(2);
+          } else {
+            displayPrices[country.code] = "";
+          }
+        }
+
+        setCountryPrices(displayPrices);
       } catch (err) {
         setError(
           err.response?.data?.message ||
@@ -54,24 +77,59 @@ const ConsultationPricing = () => {
       return;
     }
 
-    setSaving(true);
-
     try {
+      const pricesInMinorUnits = {};
+
+      for (const country of COUNTRIES) {
+        const value = (countryPrices[country.code] ?? "").trim();
+
+        if (!value) continue;
+
+        if (!/^\d+(\.\d{1,2})?$/.test(value)) {
+          throw new Error(`Enter a valid ${country.currency} price for ${country.name}.`);
+        }
+
+        const localAmount = Number(value);
+        const minorUnits = Math.round(localAmount * 100);
+
+        if (
+          !Number.isFinite(localAmount) ||
+          localAmount <= 0 ||
+          !Number.isSafeInteger(minorUnits) ||
+          minorUnits <= 0
+        ) {
+          throw new Error(`Enter a valid positive price for ${country.name}.`);
+        }
+
+        pricesInMinorUnits[country.code] = minorUnits;
+      }
+
+      setSaving(true);
+
       const response = await api.put("/consultations/admin/pricing", {
         baseFeeUsd: normalizedFee,
+        countryPrices: pricesInMinorUnits,
       });
 
       const data = response.data?.data ?? response.data;
 
-      if (data?.baseFeeUsdMinor !== undefined && data?.baseFeeUsdMinor !== null) {
+      if (data?.baseFeeUsdMinor != null) {
         setFee((Number(data.baseFeeUsdMinor) / 100).toFixed(2));
       } else {
         setFee(amount.toFixed(2));
       }
 
-      setSuccess(
-        response.data?.message || "Consultation fee saved successfully."
-      );
+      const savedPrices = data?.countryPrices ?? pricesInMinorUnits;
+      const displayPrices = {};
+
+      for (const country of COUNTRIES) {
+        const minorUnits = savedPrices[country.code];
+        displayPrices[country.code] =
+          minorUnits != null ? (Number(minorUnits) / 100).toFixed(2) : "";
+      }
+
+      setCountryPrices(displayPrices);
+      setSuccess(response.data?.message || "Consultation pricing saved successfully.");
     } catch (err) {
       setError(
         err.response?.data?.message ||
@@ -90,64 +148,107 @@ const ConsultationPricing = () => {
           Consultation Pricing
         </h2>
         <p className="mt-1 text-sm text-gray-500">
-          Configure the base consultation fee charged to customers worldwide.
+          Configure the base consultation fee and optional country-specific prices.
         </p>
       </div>
 
-      <div className="mt-6 max-w-2xl rounded-xl border border-gray-100 bg-white p-6 shadow-sm sm:p-8">
-        <div className="mb-6">
-          <p className="text-sm font-medium text-gray-500">
-            Base consultation fee
-          </p>
-          <p className="mt-1 text-sm text-gray-400">
-            This amount is maintained in US dollars. Local currency estimates
-            are calculated automatically for customers based on their country.
-          </p>
-        </div>
-
+      <div className="mt-6 max-w-3xl rounded-xl border border-gray-100 bg-white p-6 shadow-sm sm:p-8">
         {loading ? (
           <p className="py-6 text-sm text-gray-500">
             Loading consultation pricing...
           </p>
         ) : (
           <form onSubmit={handleSave}>
-            <label
-              htmlFor="consultation-fee"
-              className="mb-2 block text-sm font-medium text-gray-700"
-            >
-              Consultation fee (USD)
-            </label>
+            <div className="mb-8">
+              <h3 className="font-semibold text-gray-900">
+                Base consultation fee
+              </h3>
+              <p className="mt-1 text-sm text-gray-500">
+                This is the USD base price. International Stripe payments use
+                this amount.
+              </p>
 
-            <div className="flex items-center rounded-lg border border-gray-200 focus-within:border-blue-500">
-              <span className="border-r border-gray-200 px-4 py-3 text-gray-500">
-                $
-              </span>
-              <input
-                id="consultation-fee"
-                type="number"
-                min="0.01"
-                max="1000000"
-                step="0.01"
-                required
-                value={fee}
-                onChange={(event) => {
-                  setFee(event.target.value);
-                  setSuccess("");
-                  setError("");
-                }}
-                placeholder="150.00"
-                className="w-full rounded-r-lg px-4 py-3 text-gray-900 outline-none"
-              />
+              <label
+                htmlFor="consultation-fee"
+                className="mb-2 mt-5 block text-sm font-medium text-gray-700"
+              >
+                Consultation fee (USD)
+              </label>
+
+              <div className="flex items-center rounded-lg border border-gray-200 focus-within:border-blue-500">
+                <span className="border-r border-gray-200 px-4 py-3 text-gray-500">
+                  $
+                </span>
+                <input
+                  id="consultation-fee"
+                  type="number"
+                  min="0.01"
+                  max="1000000"
+                  step="0.01"
+                  required
+                  value={fee}
+                  onChange={(event) => {
+                    setFee(event.target.value);
+                    setSuccess("");
+                    setError("");
+                  }}
+                  placeholder="150.00"
+                  className="w-full rounded-r-lg px-4 py-3 text-gray-900 outline-none"
+                />
+              </div>
             </div>
 
-            <p className="mt-2 text-xs text-gray-500">
-              Enter the amount in USD. Maximum two decimal places.
-            </p>
+            <div className="border-t border-gray-100 pt-6">
+              <h3 className="font-semibold text-gray-900">
+                Country-specific prices
+              </h3>
+              <p className="mt-1 text-sm text-gray-500">
+                Optional. Enter a local price to override automatic currency
+                conversion for that country. Leave it blank to use the
+                exchange-rate conversion.
+              </p>
+
+              <div className="mt-5 grid gap-5 sm:grid-cols-2">
+                {COUNTRIES.map((country) => (
+                  <div key={country.code}>
+                    <label
+                      htmlFor={`consultation-price-${country.code}`}
+                      className="mb-2 block text-sm font-medium text-gray-700"
+                    >
+                      {country.name} ({country.currency})
+                    </label>
+
+                    <div className="flex items-center rounded-lg border border-gray-200 focus-within:border-blue-500">
+                      <span className="border-r border-gray-200 px-4 py-3 text-gray-500">
+                        {country.symbol}
+                      </span>
+                      <input
+                        id={`consultation-price-${country.code}`}
+                        type="number"
+                        min="0.01"
+                        step="0.01"
+                        value={countryPrices[country.code] ?? ""}
+                        onChange={(event) => {
+                          setCountryPrices((current) => ({
+                            ...current,
+                            [country.code]: event.target.value,
+                          }));
+                          setSuccess("");
+                          setError("");
+                        }}
+                        placeholder="Automatic conversion"
+                        className="w-full rounded-r-lg px-4 py-3 text-gray-900 outline-none"
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
 
             {error && (
               <div
                 role="alert"
-                className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"
+                className="mt-6 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700"
               >
                 {error}
               </div>
@@ -156,7 +257,7 @@ const ConsultationPricing = () => {
             {success && (
               <div
                 role="status"
-                className="mt-4 rounded-lg border border-green-200 bg-green-50 p-3 text-sm text-green-700"
+                className="mt-6 rounded-lg border border-green-200 bg-green-50 p-3 text-sm text-green-700"
               >
                 {success}
               </div>
@@ -172,7 +273,7 @@ const ConsultationPricing = () => {
                 disabled={saving || !fee.trim()}
                 className="rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
               >
-                {saving ? "Saving..." : "Save consultation fee"}
+                {saving ? "Saving..." : "Save consultation pricing"}
               </button>
             </div>
           </form>

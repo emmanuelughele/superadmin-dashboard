@@ -1,4 +1,4 @@
-
+﻿
 import { useCallback, useEffect, useState } from "react";
 import {
   Plus,
@@ -21,11 +21,12 @@ const COUNTRIES = [
   { value: "AU", label: "Australia" },
 ];
 
-const CURRENCIES = [
-  { key: "NGN", label: "NGN (kobo)", factor: 100 },
-  { key: "GBP", label: "GBP (pence)", factor: 100 },
-  { key: "CAD", label: "CAD (cents)", factor: 100 },
-  { key: "AUD", label: "AUD (cents)", factor: 100 },
+const COUNTRY_PRICES = [
+  { key: "NG", label: "Nigeria (NGN)" },
+  { key: "GB", label: "United Kingdom (GBP)" },
+  { key: "US", label: "United States (USD)" },
+  { key: "CA", label: "Canada (CAD)" },
+  { key: "AU", label: "Australia (AUD)" },
 ];
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024;
@@ -43,7 +44,7 @@ const emptyForm = {
   serviceCountryCode: "",
   status: "INACTIVE",
   isFeatured: false,
-  prices: { NGN: "", GBP: "", CAD: "", AUD: "" },
+  countryPrices: { NG: "", GB: "", US: "", CA: "", AU: "" },
   media: [],
 };
 
@@ -93,7 +94,7 @@ const toMinorUnits = (value) => {
 };
 
 const formatMoney = (minorUnits, currency) => {
-  if (minorUnits === undefined || minorUnits === null) return "—";
+  if (minorUnits === undefined || minorUnits === null) return "â€”";
 
   return new Intl.NumberFormat("en", {
     style: "currency",
@@ -102,12 +103,12 @@ const formatMoney = (minorUnits, currency) => {
 };
 
 const formatDate = (value) => {
-  if (!value) return "—";
+  if (!value) return "â€”";
 
   const date = new Date(value);
 
   return Number.isNaN(date.getTime())
-    ? "—"
+    ? "â€”"
     : date.toLocaleDateString();
 };
 
@@ -179,19 +180,19 @@ const ServicePricing = () => {
     }));
   };
 
-  const updatePrice = (currency, value) => {
+  const updatePrice = (country, value) => {
     setForm((current) => ({
       ...current,
-      prices: {
-        ...current.prices,
-        [currency]: value,
+      countryPrices: {
+        ...current.countryPrices,
+        [country]: value,
       },
     }));
   };
 
   const openCreateForm = () => {
     setEditingId(null);
-    setForm({ ...emptyForm, prices: { ...emptyForm.prices }, media: [] });
+    setForm({ ...emptyForm, countryPrices: { ...emptyForm.countryPrices }, media: [] });
     setError("");
     setNotice("");
     setShowForm(true);
@@ -207,11 +208,12 @@ const ServicePricing = () => {
       serviceCountryCode: service.serviceCountryCode || "",
       status: service.status || "INACTIVE",
       isFeatured: service.isFeatured ?? false,
-      prices: {
-        NGN: toDisplayAmount(service.prices?.NGN),
-        GBP: toDisplayAmount(service.prices?.GBP),
-        CAD: toDisplayAmount(service.prices?.CAD),
-        AUD: toDisplayAmount(service.prices?.AUD),
+      countryPrices: {
+        NG: toDisplayAmount(service.countryPrices?.NG),
+        GB: toDisplayAmount(service.countryPrices?.GB),
+        US: toDisplayAmount(service.countryPrices?.US),
+        CA: toDisplayAmount(service.countryPrices?.CA),
+        AU: toDisplayAmount(service.countryPrices?.AU),
       },
       media: normalizeMedia(
         Array.isArray(service.media) ? service.media : []
@@ -414,13 +416,13 @@ const ServicePricing = () => {
     try {
       setSaving(true);
 
-      const prices = {};
+      const countryPrices = {};
 
-      for (const currency of CURRENCIES) {
-        const value = toMinorUnits(form.prices[currency.key]);
+      for (const country of COUNTRY_PRICES) {
+        const value = toMinorUnits(form.countryPrices[country.key]);
 
         if (value !== undefined) {
-          prices[currency.key] = value;
+          countryPrices[country.key] = value;
         }
       }
 
@@ -428,7 +430,7 @@ const ServicePricing = () => {
         name: form.name.trim(),
         description: form.description.trim(),
         basePriceUsd: toMinorUnits(form.basePriceUsd),
-        prices,
+        countryPrices,
         serviceCountryCode: form.serviceCountryCode || null,
         status: form.status,
         isFeatured: form.isFeatured,
@@ -455,7 +457,7 @@ const ServicePricing = () => {
       setEditingId(null);
       setForm({
         ...emptyForm,
-        prices: { ...emptyForm.prices },
+        countryPrices: { ...emptyForm.countryPrices },
         media: [],
       });
 
@@ -870,35 +872,35 @@ const ServicePricing = () => {
 
           {/* Price overrides */}
           <div className="mt-8 border-t border-gray-200 pt-6">
-            <h4 className="font-semibold">Optional Price Overrides</h4>
+            <h4 className="font-semibold">Optional Country Price Overrides</h4>
 
             <p className="mt-1 text-sm text-gray-500">
-              Enter a price only when you want a custom amount for that
-              currency. The backend validates these against live exchange
-              rates.
+              Set a custom local price for a country. Leave it empty to use
+              the automatically converted USD base price. International
+              Stripe payments still use the USD base price.
             </p>
 
-            <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              {CURRENCIES.map((currency) => (
-                <div key={currency.key}>
+            <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {COUNTRY_PRICES.map((country) => (
+                <div key={country.key}>
                   <label
-                    htmlFor={`price-${currency.key}`}
+                    htmlFor={`price-${country.key}`}
                     className="text-sm text-gray-600"
                   >
-                    {currency.label}
+                    {country.label}
                   </label>
 
                   <input
-                    id={`price-${currency.key}`}
+                    id={`price-${country.key}`}
                     type="number"
                     min="0.01"
                     step="0.01"
-                    value={form.prices[currency.key]}
+                    value={form.countryPrices[country.key]}
                     onChange={(event) =>
-                      updatePrice(currency.key, event.target.value)
+                      updatePrice(country.key, event.target.value)
                     }
                     className="input mt-1 w-full"
-                    placeholder="Optional"
+                    placeholder="Automatic conversion"
                   />
                 </div>
               ))}
@@ -1045,15 +1047,14 @@ const ServicePricing = () => {
                   </td>
 
                   <td className="px-5 py-4 text-gray-600">
-                    {CURRENCIES.filter(
-                      (currency) =>
-                        service.prices?.[currency.key] != null
+                    {COUNTRY_PRICES.filter(
+                      (country) => service.countryPrices?.[country.key] != null
                     )
                       .map(
-                        (currency) =>
-                          `${currency.key} ${formatMoney(
-                            service.prices[currency.key],
-                            currency.key
+                        (country) =>
+                          `${country.key} ${formatMoney(
+                            service.countryPrices[country.key],
+                            ({ NG: "NGN", GB: "GBP", US: "USD", CA: "CAD", AU: "AUD" })[country.key]
                           )}`
                       )
                       .join(", ") || "None"}

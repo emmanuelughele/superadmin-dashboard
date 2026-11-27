@@ -9,6 +9,7 @@ import {
   User,
   Globe,
   LogOut,
+  ChevronDown,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 
@@ -111,7 +112,7 @@ const Sidebar = () => {
                   <MessageSquare size={18} />
                   <span>Blog Management</span>
                 </div>
-                <span>{openBlog ? "â–¾" : "â–¸"}</span>
+                <ChevronDown size={16} className={`transition-transform ${openBlog ? "" : "-rotate-90"}`} />
               </div>
               {openBlog && renderSubLinks(blogLinks)}
             </div>
@@ -127,7 +128,7 @@ const Sidebar = () => {
                   <Users size={18} />
                   <span>Users & Bookings</span>
                 </div>
-                <span>{openUsers ? "â–¾" : "â–¸"}</span>
+                <ChevronDown size={16} className={`transition-transform ${openUsers ? "" : "-rotate-90"}`} />
               </div>
               {openUsers && renderSubLinks(userLinks)}
             </div>
@@ -155,7 +156,7 @@ const Sidebar = () => {
                   <Settings size={18} />
                   <span>Pricing Settings</span>
                 </div>
-                <span>{openPricing ? "â–¾" : "â–¸"}</span>
+                <ChevronDown size={16} className={`transition-transform ${openPricing ? "" : "-rotate-90"}`} />
               </div>
               {openPricing && renderSubLinks(pricingLinks)}
             </div>
@@ -180,7 +181,7 @@ const Sidebar = () => {
                 <User size={18} />
                 <span>Admin Management</span>
               </div>
-              <span>{openAdmin ? "â–¾" : "â–¸"}</span>
+              <ChevronDown size={16} className={`transition-transform ${openAdmin ? "" : "-rotate-90"}`} />
             </div>
             {openAdmin && renderSubLinks(adminLinks)}
           </div>
@@ -222,5 +223,6 @@ const Sidebar = () => {
 };
 
 export default Sidebar;
+
 
 

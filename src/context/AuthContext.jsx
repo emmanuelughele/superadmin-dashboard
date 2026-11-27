@@ -1,5 +1,5 @@
 ﻿import { createContext, useCallback, useContext, useEffect, useState } from "react";
-import api from "../services/api";
+import api, { LOGOUT_URL } from "../services/api";
 
 const AuthContext = createContext(null);
 
@@ -45,6 +45,22 @@ export const AuthProvider = ({ children }) => {
     refreshProfile();
   }, [refreshProfile]);
 
+  const logout = useCallback(async () => {
+    const refreshToken = localStorage.getItem("refreshToken");
+
+    try {
+      if (refreshToken) {
+        await api.post(LOGOUT_URL, { refresh_token: refreshToken });
+      }
+    } catch (err) {
+      console.error("Server logout failed:", err);
+    } finally {
+      localStorage.removeItem("accessToken");
+      localStorage.removeItem("refreshToken");
+      setUser(null);
+      window.location.assign("/");
+    }
+  }, []);
   const isSuperAdmin =
     user?.role?.toLowerCase() === "superadmin";
 
@@ -67,6 +83,7 @@ export const AuthProvider = ({ children }) => {
         isSuperAdmin,
         hasPermission,
         refreshProfile,
+        logout,
       }}
     >
       {children}
@@ -83,3 +100,4 @@ export const useAuth = () => {
 
   return context;
 };
+

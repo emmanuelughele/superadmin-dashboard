@@ -1,4 +1,4 @@
-import { useState } from "react";
+﻿import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import {
   LayoutDashboard,
@@ -8,12 +8,13 @@ import {
   Settings,
   User,
   Globe,
+  LogOut,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 
 const Sidebar = () => {
   const location = useLocation();
-  const { hasPermission, loading } = useAuth();
+  const { hasPermission, loading, logout } = useAuth();
 
   const [openBlog, setOpenBlog] = useState(true);
   const [openUsers, setOpenUsers] = useState(false);
@@ -110,7 +111,7 @@ const Sidebar = () => {
                   <MessageSquare size={18} />
                   <span>Blog Management</span>
                 </div>
-                <span>{openBlog ? "▾" : "▸"}</span>
+                <span>{openBlog ? "â–¾" : "â–¸"}</span>
               </div>
               {openBlog && renderSubLinks(blogLinks)}
             </div>
@@ -126,7 +127,7 @@ const Sidebar = () => {
                   <Users size={18} />
                   <span>Users & Bookings</span>
                 </div>
-                <span>{openUsers ? "▾" : "▸"}</span>
+                <span>{openUsers ? "â–¾" : "â–¸"}</span>
               </div>
               {openUsers && renderSubLinks(userLinks)}
             </div>
@@ -154,7 +155,7 @@ const Sidebar = () => {
                   <Settings size={18} />
                   <span>Pricing Settings</span>
                 </div>
-                <span>{openPricing ? "▾" : "▸"}</span>
+                <span>{openPricing ? "â–¾" : "â–¸"}</span>
               </div>
               {openPricing && renderSubLinks(pricingLinks)}
             </div>
@@ -179,7 +180,7 @@ const Sidebar = () => {
                 <User size={18} />
                 <span>Admin Management</span>
               </div>
-              <span>{openAdmin ? "▾" : "▸"}</span>
+              <span>{openAdmin ? "â–¾" : "â–¸"}</span>
             </div>
             {openAdmin && renderSubLinks(adminLinks)}
           </div>
@@ -206,9 +207,20 @@ const Sidebar = () => {
           <User size={18} />
           <span>Profile</span>
         </Link>
+
+        <button
+          type="button"
+          onClick={logout}
+          className="sidebar-link w-full text-left text-red-600 hover:bg-red-50 mt-3"
+        >
+          <LogOut size={18} />
+          <span>Logout</span>
+        </button>
       </div>
     </aside>
   );
 };
 
 export default Sidebar;
+
+

@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import {
   LayoutDashboard,
@@ -216,7 +216,7 @@ const Sidebar = ({ isOpen = false, onClose = () => {} }) => {
         <button
           type="button"
           onClick={logout}
-          className="sidebar-link w-full text-left text-red-600 hover:bg-red-50 mt-3"
+          className="sidebar-link mt-4 min-h-12 w-full justify-start px-4 py-3 text-left text-red-600 hover:bg-red-50 active:bg-red-100"
         >
           <LogOut size={18} />
           <span>Logout</span>
@@ -227,4 +227,5 @@ const Sidebar = ({ isOpen = false, onClose = () => {} }) => {
 };
 
 export default Sidebar;
+
 

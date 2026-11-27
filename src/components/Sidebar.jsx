@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+﻿import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import {
   LayoutDashboard,
@@ -85,7 +85,7 @@ const Sidebar = ({ isOpen = false, onClose = () => {} }) => {
   );
 
   return (
-    <aside className={`fixed inset-y-0 left-0 z-50 flex h-screen w-[260px] flex-col justify-between overflow-y-auto bg-[#F4F4F4] px-6 py-6 transition-transform duration-200 lg:static lg:z-auto lg:translate-x-0 ${isOpen ? "translate-x-0" : "-translate-x-full"}`}>
+    <aside className={`fixed inset-y-0 left-0 z-50 flex h-dvh min-h-0 w-[260px] flex-col justify-between overflow-y-auto overscroll-contain bg-[#F4F4F4] px-6 py-6 transition-transform duration-200 lg:static lg:z-auto lg:translate-x-0 ${isOpen ? "translate-x-0" : "-translate-x-full"}`}>
       <div>
         <img src="/Logo.svg" alt="logo" className="h-8 mb-10" />
 
@@ -227,3 +227,4 @@ const Sidebar = ({ isOpen = false, onClose = () => {} }) => {
 };
 
 export default Sidebar;
+

@@ -5,6 +5,8 @@ import api from "../services/api";
 
 const Overview = () => {
   const [overview, setOverview] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
   const { user } = useAuth();
   useEffect(() => {
     let cancelled = false;
@@ -154,3 +156,4 @@ const Overview = () => {
 };
 
 export default Overview;
+

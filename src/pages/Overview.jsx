@@ -1,12 +1,11 @@
 import { useEffect, useState } from "react";
+import { useAuth } from "../context/AuthContext";
 import StatsCard from "../components/StatsCard";
 import api from "../services/api";
 
 const Overview = () => {
   const [overview, setOverview] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-
+  const { user } = useAuth();
   useEffect(() => {
     let cancelled = false;
 
@@ -76,7 +75,7 @@ const Overview = () => {
   return (
     <div>
       <h2 className="text-2xl font-semibold">
-        Welcome back, Ehi
+        {user?.fullName?.trim() ? `Welcome back, ${user.fullName.trim()}` : "Welcome back"}
       </h2>
 
       <p className="mb-6 text-gray-500">

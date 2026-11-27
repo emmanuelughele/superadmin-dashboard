@@ -1,29 +1,56 @@
-const Topbar = () => {
-  return (
-    <div className="flex items-center justify-between bg-white px-6 py-4 border-b">
+﻿import { Menu } from "lucide-react";
+import { useAuth } from "../context/AuthContext";
 
-      {/* Search */}
+const Topbar = ({ onMenuClick }) => {
+  const { user } = useAuth();
+
+  const initials = (user?.fullName || "Admin")
+    .trim()
+    .split(/\s+/)
+    .map((part) => part[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
+
+  return (
+    <header className="flex items-center gap-3 bg-white px-4 py-3 sm:px-6">
+      <button
+        type="button"
+        onClick={onMenuClick}
+        aria-label="Open navigation"
+        className="shrink-0 rounded-md p-2 hover:bg-gray-100 lg:hidden"
+      >
+        <Menu size={22} />
+      </button>
+
       <input
-        type="text"
+        type="search"
         placeholder="Search"
-        className="w-[300px] rounded-md border px-4 py-2"
+        aria-label="Search dashboard"
+        className="w-full max-w-[300px] min-w-0 rounded-md border px-3 py-2 text-sm outline-none focus:border-gray-400"
       />
 
-      {/* Right */}
-      <div className="flex items-center gap-4">
+      <div className="ml-auto flex shrink-0 items-center gap-3">
+        <span className="hidden text-sm font-medium text-gray-700 sm:block">
+          {user?.fullName || "Administrator"}
+        </span>
 
-        <div className="relative">
-          🔔
-          <span className="absolute -top-1 -right-1 h-2 w-2 bg-red-500 rounded-full"></span>
-        </div>
-
-        <img
-          src="/profile.jpg"
-          className="h-10 w-10 rounded-full object-cover"
-        />
-
+        {user?.profilePicUrl ? (
+          <img
+            src={user.profilePicUrl}
+            alt={user.fullName || "Administrator"}
+            className="h-10 w-10 rounded-full border object-cover"
+          />
+        ) : (
+          <div
+            className="flex h-10 w-10 items-center justify-center rounded-full bg-gray-800 text-sm font-semibold text-white"
+            aria-label="Administrator avatar"
+          >
+            {initials}
+          </div>
+        )}
       </div>
-    </div>
+    </header>
   );
 };
 

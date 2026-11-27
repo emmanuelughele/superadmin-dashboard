@@ -1,4 +1,4 @@
-﻿import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import {
   LayoutDashboard,
@@ -13,9 +13,13 @@ import {
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 
-const Sidebar = () => {
+const Sidebar = ({ isOpen = false, onClose = () => {} }) => {
   const location = useLocation();
   const { hasPermission, loading, logout } = useAuth();
+
+  useEffect(() => {
+    onClose();
+  }, [location.pathname]);
 
   const [openBlog, setOpenBlog] = useState(true);
   const [openUsers, setOpenUsers] = useState(false);
@@ -27,7 +31,7 @@ const Sidebar = () => {
   // Avoid showing incomplete navigation while permissions are loading.
   if (loading) {
     return (
-      <aside className="w-[260px] h-screen bg-[#F4F4F4] px-6 py-6">
+      <aside className={`fixed inset-y-0 left-0 z-50 w-[260px] overflow-y-auto bg-[#F4F4F4] px-6 py-6 transition-transform duration-200 lg:static lg:z-auto lg:h-screen lg:translate-x-0 ${isOpen ? "translate-x-0" : "-translate-x-full"}`}>
         <img src="/Logo.svg" alt="logo" className="h-8 mb-10" />
         <div className="animate-pulse space-y-4">
           <div className="h-4 w-24 rounded bg-gray-200" />
@@ -81,7 +85,7 @@ const Sidebar = () => {
   );
 
   return (
-    <aside className="w-[260px] h-screen bg-[#F4F4F4] px-6 py-6 flex flex-col justify-between">
+    <aside className={`fixed inset-y-0 left-0 z-50 flex h-screen w-[260px] flex-col justify-between overflow-y-auto bg-[#F4F4F4] px-6 py-6 transition-transform duration-200 lg:static lg:z-auto lg:translate-x-0 ${isOpen ? "translate-x-0" : "-translate-x-full"}`}>
       <div>
         <img src="/Logo.svg" alt="logo" className="h-8 mb-10" />
 
@@ -223,6 +227,3 @@ const Sidebar = () => {
 };
 
 export default Sidebar;
-
-
-

@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import api from "../services/api";
 
 const COUNTRIES = [
@@ -9,9 +9,16 @@ const COUNTRIES = [
   { code: "AU", name: "Australia", currency: "AUD", symbol: "A$" },
 ];
 
+const MAX_FILE_SIZE = 5 * 1024 * 1024;
+const ALLOWED_IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp"];
+
 const ConsultationPricing = () => {
   const [fee, setFee] = useState("");
+  const [currentImageUrl, setCurrentImageUrl] = useState("");
+  const [selectedImage, setSelectedImage] = useState(null);
+  const [previewUrl, setPreviewUrl] = useState("");
   const [countryPrices, setCountryPrices] = useState({});
+  const [isFeatured, setIsFeatured] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -44,6 +51,8 @@ const ConsultationPricing = () => {
         }
 
         setCountryPrices(displayPrices);
+        setIsFeatured(data?.isFeatured === true);
+        setCurrentImageUrl(data?.imageUrl ?? "");
       } catch (err) {
         setError(
           err.response?.data?.message ||
@@ -57,6 +66,14 @@ const ConsultationPricing = () => {
 
     loadPricing();
   }, []);
+
+  useEffect(() => {
+    return () => {
+      if (previewUrl) {
+        URL.revokeObjectURL(previewUrl);
+      }
+    };
+  }, [previewUrl]);
 
   const handleSave = async (event) => {
     event.preventDefault();
@@ -106,9 +123,53 @@ const ConsultationPricing = () => {
 
       setSaving(true);
 
+      let uploadedImage = null;
+
+      if (selectedImage) {
+        if (!ALLOWED_IMAGE_TYPES.includes(selectedImage.type)) {
+          throw new Error("Only PNG, JPEG and WebP images are supported.");
+        }
+
+        if (selectedImage.size > MAX_FILE_SIZE) {
+          throw new Error("The consultation image must not exceed 5MB.");
+        }
+
+        const presignResponse = await api.post(
+          "/admin/consultation-media/presign",
+          { contentType: selectedImage.type }
+        );
+
+        const upload = presignResponse?.data?.data;
+
+        if (!upload?.uploadUrl || !upload?.publicUrl || !upload?.key) {
+          throw new Error("The upload service returned an invalid response.");
+        }
+
+        if (selectedImage.size > upload.maxBytes) {
+          throw new Error("The image exceeds the allowed upload size.");
+        }
+
+        const storageResponse = await fetch(upload.uploadUrl, {
+          method: "PUT",
+          headers: { "Content-Type": selectedImage.type },
+          body: selectedImage,
+        });
+
+        if (!storageResponse.ok) {
+          throw new Error("Unable to upload the consultation image.");
+        }
+
+        uploadedImage = {
+          imageKey: upload.key,
+          imageUrl: upload.publicUrl,
+        };
+      }
+
       const response = await api.put("/consultations/admin/pricing", {
         baseFeeUsd: normalizedFee,
         countryPrices: pricesInMinorUnits,
+        isFeatured,
+        ...(uploadedImage ?? {}),
       });
 
       const data = response.data?.data ?? response.data;
@@ -129,6 +190,15 @@ const ConsultationPricing = () => {
       }
 
       setCountryPrices(displayPrices);
+      setIsFeatured(data?.isFeatured === true);
+      setCurrentImageUrl(data?.imageUrl ?? uploadedImage?.imageUrl ?? currentImageUrl);
+
+      if (selectedImage) {
+        if (previewUrl) URL.revokeObjectURL(previewUrl);
+        setSelectedImage(null);
+        setPreviewUrl("");
+      }
+
       setSuccess(response.data?.message || "Consultation pricing saved successfully.");
     } catch (err) {
       setError(
@@ -198,7 +268,88 @@ const ConsultationPricing = () => {
               </div>
             </div>
 
-            <div className="border-t border-gray-100 pt-6">
+            <div className="mb-8 border-t border-gray-100 pt-6">
+              <label className="flex items-start gap-3">
+                <input
+                  type="checkbox"
+                  checked={isFeatured}
+                  onChange={(event) => {
+                    setIsFeatured(event.target.checked);
+                    setSuccess("");
+                    setError("");
+                  }}
+                  className="mt-1 h-4 w-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                />
+                <span>
+                  <span className="block text-sm font-semibold text-gray-900">
+                    Feature on Homepage
+                  </span>
+                  <span className="mt-1 block text-sm text-gray-500">
+                    Show Travel Consultation in the homepage services section.
+                  </span>
+                </span>
+              </label>
+            </div>
+            <div className="mb-8 border-t border-gray-100 pt-6">
+              <h3 className="font-semibold text-gray-900">
+                Consultation card image
+              </h3>
+              <p className="mt-1 text-sm text-gray-500">
+                This image appears on the homepage when Travel Consultation is featured. PNG, JPEG or WebP, up to 5MB.
+              </p>
+
+              {(previewUrl || currentImageUrl) && (
+                <img
+                  src={previewUrl || currentImageUrl}
+                  alt="Consultation card preview"
+                  className="mt-4 h-48 w-full max-w-sm rounded-lg object-cover"
+                />
+              )}
+
+              <label
+                htmlFor="consultation-image"
+                className="mt-4 inline-flex cursor-pointer items-center rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50"
+              >
+                {selectedImage ? "Choose a different image" : currentImageUrl ? "Replace image" : "Upload image"}
+              </label>
+
+              <input
+                id="consultation-image"
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                className="hidden"
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  event.target.value = "";
+
+                  if (!file) return;
+
+                  if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
+                    setError("Only PNG, JPEG and WebP images are supported.");
+                    return;
+                  }
+
+                  if (file.size > MAX_FILE_SIZE) {
+                    setError("The consultation image must not exceed 5MB.");
+                    return;
+                  }
+
+                  if (previewUrl) URL.revokeObjectURL(previewUrl);
+
+                  setSelectedImage(file);
+                  setPreviewUrl(URL.createObjectURL(file));
+                  setError("");
+                  setSuccess("");
+                }}
+              />
+
+              {selectedImage && (
+                <p className="mt-2 text-sm text-gray-500">
+                  Selected: {selectedImage.name}
+                </p>
+              )}
+            </div>
+            <div className="mb-8 border-t border-gray-100 pt-6">
               <h3 className="font-semibold text-gray-900">
                 Country-specific prices
               </h3>

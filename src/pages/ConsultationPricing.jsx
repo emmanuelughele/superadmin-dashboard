@@ -19,6 +19,7 @@ const ConsultationPricing = () => {
   const [previewUrl, setPreviewUrl] = useState("");
   const [countryPrices, setCountryPrices] = useState({});
   const [isFeatured, setIsFeatured] = useState(false);
+  const [description, setDescription] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -52,6 +53,7 @@ const ConsultationPricing = () => {
 
         setCountryPrices(displayPrices);
         setIsFeatured(data?.isFeatured === true);
+        setDescription(data?.description ?? "");
         setCurrentImageUrl(data?.imageUrl ?? "");
       } catch (err) {
         setError(
@@ -169,6 +171,7 @@ const ConsultationPricing = () => {
         baseFeeUsd: normalizedFee,
         countryPrices: pricesInMinorUnits,
         isFeatured,
+        description: description.trim(),
         ...(uploadedImage ?? {}),
       });
 
@@ -191,6 +194,7 @@ const ConsultationPricing = () => {
 
       setCountryPrices(displayPrices);
       setIsFeatured(data?.isFeatured === true);
+      setDescription(data?.description ?? description.trim());
       setCurrentImageUrl(data?.imageUrl ?? uploadedImage?.imageUrl ?? currentImageUrl);
 
       if (selectedImage) {
@@ -290,7 +294,14 @@ const ConsultationPricing = () => {
                 </span>
               </label>
             </div>
-            <div className="mb-8 border-t border-gray-100 pt-6">
+                        <div className="mb-8 border-t border-gray-100 pt-6">
+              <h3 className="font-semibold text-gray-900">Consultation description</h3>
+              <p className="mt-1 text-sm text-gray-500">This description appears on the homepage when Travel Consultation is featured.</p>
+              <textarea value={description} onChange={(event) => { setDescription(event.target.value); setSuccess(""); setError(""); }} maxLength={2000} rows={5} placeholder="Enter a description of the consultation service..." className="mt-4 w-full rounded-lg border border-gray-200 px-4 py-3 text-sm text-gray-900 outline-none focus:border-blue-500" />
+              <p className="mt-1 text-right text-xs text-gray-400">{description.length}/2000 characters</p>
+            </div>
+
+<div className="mb-8 border-t border-gray-100 pt-6">
               <h3 className="font-semibold text-gray-900">
                 Consultation card image
               </h3>

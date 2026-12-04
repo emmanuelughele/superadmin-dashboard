@@ -1,4 +1,4 @@
-﻿
+
 import { useCallback, useEffect, useState } from "react";
 import {
   Plus,
@@ -94,7 +94,7 @@ const toMinorUnits = (value) => {
 };
 
 const formatMoney = (minorUnits, currency) => {
-  if (minorUnits === undefined || minorUnits === null) return "â€”";
+  if (minorUnits === undefined || minorUnits === null) return "Ã¢â‚¬â€";
 
   return new Intl.NumberFormat("en", {
     style: "currency",
@@ -103,12 +103,12 @@ const formatMoney = (minorUnits, currency) => {
 };
 
 const formatDate = (value) => {
-  if (!value) return "â€”";
+  if (!value) return "Ã¢â‚¬â€";
 
   const date = new Date(value);
 
   return Number.isNaN(date.getTime())
-    ? "â€”"
+    ? "Ã¢â‚¬â€"
     : date.toLocaleDateString();
 };
 
@@ -132,6 +132,7 @@ const ServicePricing = () => {
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [updatingId, setUpdatingId] = useState(null);
   const [uploadingMedia, setUploadingMedia] = useState(false);
   const [uploadProgress, setUploadProgress] = useState("");
 
@@ -170,6 +171,34 @@ const ServicePricing = () => {
   useEffect(() => {
     fetchServices();
   }, [fetchServices]);
+  const toggleServiceStatus = async (service) => {
+    const nextStatus =
+      service.status === "ACTIVE" ? "INACTIVE" : "ACTIVE";
+
+    const action = nextStatus === "INACTIVE" ? "deactivate" : "activate";
+
+    if (!window.confirm(`Are you sure you want to ${action} "${service.name}"?`)) {
+      return;
+    }
+
+    try {
+      setUpdatingId(service.id);
+      setError("");
+      setNotice("");
+
+      await api.patch(`/admin/services/${service.id}`, {
+        status: nextStatus,
+      });
+
+      await fetchServices();
+
+      setNotice(`${service.name} has been ${action}d successfully.`);
+    } catch (err) {
+      setError(getErrorMessage(err, "Unable to update service status."));
+    } finally {
+      setUpdatingId(null);
+    }
+  };
 
   const updateField = (event) => {
     const { name, value } = event.target;
@@ -1094,6 +1123,22 @@ const ServicePricing = () => {
                     >
                       <Pencil size={14} />
                       Edit
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => toggleServiceStatus(service)}
+                      disabled={updatingId === service.id}
+                      className={`ml-2 inline-flex items-center gap-2 rounded-full border px-3 py-2 disabled:opacity-50 ${
+                        service.status === "ACTIVE"
+                          ? "border-red-200 text-red-600 hover:bg-red-50"
+                          : "border-green-200 text-green-700 hover:bg-green-50"
+                      }`}
+                    >
+                      {updatingId === service.id
+                        ? "Updating..."
+                        : service.status === "ACTIVE"
+                          ? "Deactivate"
+                          : "Activate"}
                     </button>
                   </td>
                 </tr>
